@@ -109,5 +109,14 @@ npm test
 
 ## 📋 License & Disclaimer
 
-**License:** ISC  
-**Disclaimer:** This is an unofficial project and is not affiliated with CHARUSAT University. All credentials remain local to your machine; use responsibly within university portal policies.
+**License:** ISC
+
+Please note that the `charusat-egov-mcp` package is provided as-is and is not officially endorsed or supported by CHARUSAT. We have taken care to ensure that the package interacts with the CHARUSAT website in a secure and compliant manner.
+
+By using the `charusat-egov-mcp` package, you acknowledge and agree that you are responsible for any actions taken with your CHARUSAT account, and you use the package at your own risk. We recommend using the package responsibly.
+
+We are not liable for any potential consequences that may arise from using the `charusat-egov-mcp` package, including but not limited to account suspension, data loss, or any other issues related to your CHARUSAT account.
+
+It's important to exercise caution and ensure that you keep your username and password values private and secure.
+
+The only way anyone can access your CHARUSAT account is by your Username and Password, so keep it safe with you. Refrain yourself from sharing it with anyone else.
