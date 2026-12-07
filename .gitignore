@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+drive_index.json
+folder_snapshot.json
+claude_desktop_config.json
+Architecture_Report.md
+Architecture_Report.pdf

@@ -1,0 +1,48 @@
+{
+  "name": "charusat-egov-mcp",
+  "version": "4.0.1",
+  "description": "CHARUSAT E-Gov MCP Server — CHARUSAT E-Governance + Drive Paper Archive for AI clients",
+  "main": "dist/index.js",
+  "bin": {
+    "charusat-egov-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "AUTH_WORKFLOW.md",
+    "drive_index.json"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "npm run build && node --test dist/tests/auth.test.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "charusat",
+    "charusat-mcp",
+    "charusat-egov",
+    "charusat-egov-mcp",
+    "egov",
+    "university",
+    "exam-papers",
+    "attendance",
+    "ai-tools",
+    "claude"
+  ],
+  "author": "Meet Nakrani",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "cheerio": "^1.0.0-rc.14",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.41",
+    "typescript": "^5.3.3"
+  }
+}

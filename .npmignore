@@ -1,0 +1,16 @@
+# Source code (only dist/ is published)
+src/
+tsconfig.json
+
+# Development files
+.env
+.gitignore
+folder_snapshot.json
+debug-*
+*.tmp.*
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+node_modules/
