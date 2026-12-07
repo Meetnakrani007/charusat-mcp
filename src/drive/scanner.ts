@@ -24,7 +24,10 @@ import {
 } from './types.js';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
-const SNAPSHOT_FILE = './folder_snapshot.json';
+function getSnapshotFilePath(): string {
+    const env = getEnv();
+    return path.join(path.dirname(path.resolve(env.cachePath)), '.charusat-egov_folder_snapshot.json');
+}
 const CACHE_FRESH_MS = 24 * 60 * 60 * 1000; // 24 hours — cache considered "fresh"
 
 // ─── In-memory state ────────────────────────────────────────────────────────
@@ -86,6 +89,7 @@ export function startBackgroundSync(): void {
     // 2. Schedule recurring delta checks
     const intervalMs = env.scanIntervalHours * 60 * 60 * 1000;
     syncTimer = setInterval(() => runScanSafe(), intervalMs);
+    syncTimer.unref();
 
     process.stderr.write(
         `📡 Drive scanner started (delta every ${env.scanIntervalHours}h)\n`
@@ -224,7 +228,7 @@ async function deltaCheck(): Promise<void> {
 
         // Persist to disk (atomic writes)
         atomicWriteJSON(path.resolve(env.cachePath), index);
-        atomicWriteJSON(SNAPSHOT_FILE, newSnapshot);
+        atomicWriteJSON(getSnapshotFilePath(), newSnapshot);
 
         const total = countPapers(index);
         if (changed) {
@@ -429,8 +433,9 @@ function loadIndexFromDisk(): PaperIndex {
 
 function loadSnapshotFromDisk(): FolderSnapshot {
     try {
-        if (fs.existsSync(SNAPSHOT_FILE)) {
-            return JSON.parse(fs.readFileSync(SNAPSHOT_FILE, 'utf-8'));
+        const snapshotFile = getSnapshotFilePath();
+        if (fs.existsSync(snapshotFile)) {
+            return JSON.parse(fs.readFileSync(snapshotFile, 'utf-8'));
         }
     } catch {
         // Ignore

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { AuthState, AuthStateManager, AuthProvider } from '../scraper/captcha-manager.js';
 import { CharusatScraper } from '../scraper/client.js';
+import { CharusatPrivateAPI } from '../scraper/private-api.js';
 import {
     MissingCredentialsError,
     CaptchaRequiredError,
@@ -283,6 +284,77 @@ test('CharusatScraper restores persisted 24h session across instances without re
         serverSessionAlive = false;
         const scraper3 = new CharusatScraper({ fetchImpl: mockFetch, sessionPath: tmpSession, sessionTtlMs: 24 * 60 * 60 * 1000 });
         await assert.rejects(() => scraper3.getProfile(), CaptchaRequiredError);
+        assert.equal(fs.existsSync(tmpSession), false);
+    } finally {
+        if (fs.existsSync(tmpSession)) fs.unlinkSync(tmpSession);
+    }
+});
+
+test('CharusatPrivateAPI surfaces clear error when App API returns Invalid Access Key instead of TypeError', async () => {
+    process.env.CHARUSAT_USERNAME = '23DCS000';
+    process.env.CHARUSAT_PASSWORD = 'test-password';
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('eMethod219')) {
+            return makeResponse(JSON.stringify({ UserDetails: [{ Message: 'Success', studentsysid: 12345 }] }));
+        }
+        if (url.includes('eMethod683')) {
+            return makeResponse(JSON.stringify({ tblScheduleExam: [{ Message: 'Invalid Access Key', Status: -5 }] }));
+        }
+        return makeResponse('{}');
+    }) as typeof fetch;
+
+    try {
+        const api = new CharusatPrivateAPI();
+        await assert.rejects(
+            () => api.getResultData(1),
+            /CHARUSAT App API rejected exam schedule request: Invalid Access Key \(Status -5\)/
+        );
+    } finally {
+        globalThis.fetch = origFetch;
+    }
+});
+
+test('CharusatScraper.logout clears cookies, persisted session file, and resets auth state', async () => {
+    process.env.CHARUSAT_USERNAME = '23DCS000';
+    process.env.CHARUSAT_PASSWORD = 'test-password';
+
+    const tmpSession = path.join(os.tmpdir(), `charusat-test-logout-${Date.now()}.json`);
+    const mockFetch: typeof fetch = async (input, init) => {
+        const url = String(input);
+        if (url.endsWith('/egov/') && (!init?.method || init.method === 'GET')) {
+            return makeResponse(
+                '<form id="form1"><input name="__VIEWSTATE" value="vs1" /><input name="__VIEWSTATEGENERATOR" value="vsg1" /><input id="txtUserName" /><input id="txtCaptchaInput" /></form>',
+                { url: 'https://support.charusat.edu.in/egov/' }
+            );
+        }
+        if (url.endsWith('/Captcha.ashx')) {
+            return makeResponse(new Uint8Array([9, 8, 7]), {
+                headers: { 'content-type': 'image/jpeg', 'set-cookie': 'ASP.NET_SessionId=sess1; path=/' },
+            });
+        }
+        if (url.endsWith('/egov/') && init?.method === 'POST') {
+            return makeResponse('OK', { headers: { 'set-cookie': '.ExternalApp=ext1; path=/' } });
+        }
+        if (url.endsWith('/frmAppSelection.aspx')) {
+            return makeResponse('<div id="grdGrossAtt">Dashboard</div>', {
+                url: 'https://support.charusat.edu.in/egov/frmAppSelection.aspx',
+            });
+        }
+        return makeResponse('', { status: 404 });
+    };
+
+    try {
+        const scraper = new CharusatScraper({ fetchImpl: mockFetch, sessionPath: tmpSession });
+        await scraper.initiateLoginChallenge();
+        await scraper.submitCaptcha('q7L7U');
+        assert.equal(scraper.getAuthState(), AuthState.AUTHENTICATED);
+        assert.equal(fs.existsSync(tmpSession), true);
+
+        scraper.logout();
+        assert.equal(scraper.getAuthState(), AuthState.INITIALIZING);
         assert.equal(fs.existsSync(tmpSession), false);
     } finally {
         if (fs.existsSync(tmpSession)) fs.unlinkSync(tmpSession);

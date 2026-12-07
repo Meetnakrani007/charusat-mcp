@@ -87,20 +87,35 @@ export class CharusatPrivateAPI {
             throw new Error(`No exam schedule found for semester ${sem}`);
         }
 
+        const first = tblScheduleExam[0];
+        if (first && (first.Status !== undefined && Number(first.Status) < 0 || !first.ScheduleExamID)) {
+            const apiMsg = first.Message ? `${first.Message} (Status ${first.Status ?? 'unknown'})` : 'Missing ScheduleExamID';
+            throw new Error(`CHARUSAT App API rejected exam schedule request: ${apiMsg}.`);
+        }
+
         if (formattedMonthYear) {
             const exam = tblScheduleExam.find((e: any) => e.ExamMonthYear === formattedMonthYear);
-            if (exam) return exam.ScheduleExamID;
+            if (exam && exam.ScheduleExamID !== undefined) return exam.ScheduleExamID;
         }
 
         // Default to the latest exam
-        return tblScheduleExam[0].ScheduleExamID;
+        return first.ScheduleExamID;
     }
 
     // 3. Fetch Results (Grades, SGPA, CGPA)
     public async getResultData(sem: number = 1, monthYear?: string) {
+        if (!sem || Number.isNaN(Number(sem))) {
+            throw new Error("A valid semester number is required.");
+        }
         const sysId = await this.ensureSysId();
+        if (!sysId) {
+            throw new Error("Failed to resolve student system ID from CHARUSAT App API.");
+        }
         const { password } = this.getCredentials();
         const scheduleExamId = await this.getScheduleExamId(sem, monthYear);
+        if (scheduleExamId === undefined || scheduleExamId === null) {
+            throw new Error(`No ScheduleExamID returned for semester ${sem}.`);
+        }
 
         const payload = {
             EPara1: this.E_PARA1,

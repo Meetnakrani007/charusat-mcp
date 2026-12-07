@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-tests/
 .env
 drive_index.json
 folder_snapshot.json

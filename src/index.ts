@@ -22,7 +22,7 @@ loadEnv();
 // 2. Create MCP server
 const server = new McpServer({
     name: "charusat-egov-mcp",
-    version: "4.0.0",
+    version: "4.0.2",
 });
 
 // 3. Create shared scraper instance (session lives in memory)

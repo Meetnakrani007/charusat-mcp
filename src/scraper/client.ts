@@ -201,6 +201,17 @@ export class CharusatScraper {
     }
 
     /**
+     * Clears in-memory cookies, persisted 24h session file, and resets auth state.
+     */
+    public logout(): void {
+        this.cookies.clear();
+        this.loginPayloadValues = {};
+        this.sessionLoadedFromDisk = false;
+        this.clearSessionFromDisk();
+        this.authManager.reset();
+    }
+
+    /**
      * Default web-portal AuthProvider supporting ASP.NET ViewState, session cookies,
      * and human-in-the-loop CAPTCHA verification.
      */

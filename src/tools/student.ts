@@ -449,6 +449,19 @@ export function registerStudentTools(server: McpServer, scraper: CharusatScraper
         }
     );
 
+    server.registerTool<any, any>(
+        "logout",
+        {
+            description: "Clear the active CHARUSAT e-Governance session (in-memory cookies and persisted 24h session file) so you can re-authenticate or switch accounts.",
+            inputSchema: z.object({}),
+        },
+        async () => {
+            scraper.logout();
+            cleanupCaptchaPreview();
+            return textResult("👋 **Logged out.** Cleared your local CHARUSAT session. Run `get_login_captcha` (or any portal tool) when you want to sign in again.");
+        }
+    );
+
     // ── 1. get_profile ──────────────────────────────────────────────────────
     server.registerTool<any, any>(
         "get_profile",

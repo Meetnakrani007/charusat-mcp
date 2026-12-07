@@ -1,6 +1,8 @@
 # Source code (only dist/ is published)
 src/
+dist-tests/
 tsconfig.json
+tsconfig.test.json
 
 # Development files
 .env

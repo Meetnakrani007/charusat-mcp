@@ -9,12 +9,13 @@ An unofficial, enterprise-grade **Model Context Protocol (MCP)** server for **CH
 
 ## 🌟 Features
 
-This server exposes **10 strictly-typed AI Tools**, **2 MCP Resources**, and **3 Guided Prompts** categorized into four functional domains:
+This server exposes **11 strictly-typed AI Tools**, **2 MCP Resources**, and **3 Guided Prompts** categorized into four functional domains:
 
 ### 1. Authentication & Human Verification
 - `get_auth_status`: Inspects the current authentication state (`INITIALIZING`, `AUTHENTICATING`, `CAPTCHA_REQUIRED`, `AUTHENTICATED`, `SESSION_EXPIRED`, `AUTH_FAILED`).
 - `get_login_captcha`: Fetches the portal's live CAPTCHA image and displays it directly in your AI client for human verification.
 - `submit_captcha`: Completes login with your entered CAPTCHA code and persists a verified session locally for up to **24 hours**.
+- `logout`: Clears in-memory cookies and the persisted 24-hour session file so you can re-authenticate or switch accounts.
 
 ### 2. Student Academic Analytics
 - `get_profile`: Fetches student personal details, enrollment info, and registration/admission dates.
@@ -42,6 +43,7 @@ For a quick reference, here are all the tools provided by this server:
 | `get_auth_status` | Checks current authentication state and pending CAPTCHA status. |
 | `get_login_captcha` | Fetches and displays the CHARUSAT portal CAPTCHA image for verification. |
 | `submit_captcha` | Submits the user-read CAPTCHA code and activates a 24h verified session. |
+| `logout` | Clears local session cookies and persisted 24h session file. |
 | `get_profile` | Fetches student profile, enrollment ID, and admission history. |
 | `get_attendance` | Retrieves subject-wise attendance % with 75% recovery & leave math. |
 | `get_attendance_status` | Fetches slot-by-slot Present/Absent status for a specific date. |
