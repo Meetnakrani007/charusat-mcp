@@ -3,6 +3,10 @@
  * Outputs rich markdown with color-coded indicators for Claude Desktop.
  */
 
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawn } from 'child_process';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CharusatScraper } from '../scraper/client.js';
@@ -23,28 +27,83 @@ function textResult(text: string) {
     return { content: [{ type: "text" as const, text }] };
 }
 
+const CAPTCHA_PREVIEW_PATH = path.join(os.tmpdir(), 'charusat-egov-captcha.jpg');
+
+function openCaptchaInViewer(imageBase64: string): boolean {
+    try {
+        fs.writeFileSync(CAPTCHA_PREVIEW_PATH, Buffer.from(imageBase64, 'base64'), { mode: 0o600 });
+        if (process.execArgv.includes('--test') || process.env.NODE_ENV === 'test') {
+            return false;
+        }
+        const cmd =
+            process.platform === 'darwin'
+                ? 'open'
+                : process.platform === 'win32'
+                    ? 'cmd'
+                    : 'xdg-open';
+        const args =
+            process.platform === 'win32'
+                ? ['/c', 'start', '', CAPTCHA_PREVIEW_PATH]
+                : [CAPTCHA_PREVIEW_PATH];
+        const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+        child.unref();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function cleanupCaptchaPreview(): void {
+    try {
+        if (fs.existsSync(CAPTCHA_PREVIEW_PATH)) fs.unlinkSync(CAPTCHA_PREVIEW_PATH);
+    } catch {
+        // Ignore cleanup failure
+    }
+}
+
+function captchaPromptResult(challenge?: { imageBase64: string; mimeType: string }, customNote?: string) {
+    const content: any[] = [];
+    let openedExternally = false;
+    if (challenge?.imageBase64) {
+        openedExternally = openCaptchaInViewer(challenge.imageBase64);
+        content.push({
+            type: "image" as const,
+            data: challenge.imageBase64,
+            mimeType: challenge.mimeType,
+        });
+    }
+    const whereLine = openedExternally
+        ? `**Where to see the CAPTCHA:** It has been opened on your screen (and is also inside the \`charusat-egov\` tool dropdown above).`
+        : `**Where to see the CAPTCHA:** Click the \`charusat-egov\` tool dropdown above to view the verification image.`;
+
+    const instructions = [
+        `🔐 **CHARUSAT Login Verification**`,
+        customNote ? `\n${customNote}` : ``,
+        ``,
+        whereLine,
+        `**How to verify:** Reply in chat with the exact **case-sensitive** code you see (for example: \`Submit CAPTCHA code: EDPJ7\`), and Claude will pass it to \`submit_captcha\`.`,
+        ``,
+        `> ⏱️ This CAPTCHA expires in **3 minutes**. Once verified, your session stays active for up to **24 hours** without asking again.`,
+    ].filter(Boolean).join('\n');
+
+    content.push({
+        type: "text" as const,
+        text: instructions,
+    });
+    return { content };
+}
+
 function handleScraperError(error: any, actionLabel: string) {
     if (error instanceof MissingCredentialsError) {
         return errorResult(CRED_ERROR_MSG);
     }
     if (error instanceof CaptchaRequiredError) {
-        const content: any[] = [
-            {
-                type: "text" as const,
-                text: `🔐 **Human Verification Required**\n\n${error.message}\n\nPlease read the case-sensitive CAPTCHA image below and pass the code to \`submit_captcha\`.`,
-            },
-        ];
-        if (error.challenge?.imageBase64) {
-            content.push({
-                type: "image" as const,
-                data: error.challenge.imageBase64,
-                mimeType: error.challenge.mimeType,
-            });
-        }
-        return { content, isError: true };
+        return captchaPromptResult(error.challenge);
     }
     if (error instanceof SessionExpiredError) {
-        return errorResult(`🔄 **Session Expired**\n\n${error.message}`);
+        return textResult(
+            `🔄 **Session Expired**\n\nYour CHARUSAT e-Governance session has expired. Ask Claude to run \`get_login_captcha\` to view a new CAPTCHA image, then reply with the code to verify via \`submit_captcha\`.`
+        );
     }
     return errorResult(`Failed to ${actionLabel}: ${error?.message || 'Unknown error'}`);
 }
@@ -364,19 +423,7 @@ export function registerStudentTools(server: McpServer, scraper: CharusatScraper
                 if (!challenge) {
                     return textResult("✅ Authenticated with CHARUSAT e-Governance (no CAPTCHA required by active auth provider).");
                 }
-                return {
-                    content: [
-                        {
-                            type: "text" as const,
-                            text: "🔐 **CHARUSAT Login Verification Required**\n\nPlease read the case-sensitive CAPTCHA code from the image below and submit it using `submit_captcha`.",
-                        },
-                        {
-                            type: "image" as const,
-                            data: challenge.imageBase64,
-                            mimeType: challenge.mimeType,
-                        },
-                    ],
-                };
+                return captchaPromptResult(challenge);
             } catch (error: any) {
                 return handleScraperError(error, "start login challenge");
             }
@@ -394,6 +441,7 @@ export function registerStudentTools(server: McpServer, scraper: CharusatScraper
         async (args: { captchaCode: string }) => {
             try {
                 await scraper.submitCaptcha(args.captchaCode);
+                cleanupCaptchaPreview();
                 return textResult("✅ **Authentication verified!** Your CHARUSAT e-Governance session is now active. You can run `get_profile`, `get_attendance`, `get_fees`, and `get_attendance_status`.");
             } catch (error: any) {
                 return handleScraperError(error, "verify CAPTCHA");

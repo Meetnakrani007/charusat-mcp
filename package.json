@@ -1,6 +1,6 @@
 {
   "name": "charusat-egov-mcp",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "CHARUSAT E-Gov MCP Server — CHARUSAT E-Governance + Drive Paper Archive for AI clients",
   "main": "dist/index.js",
   "bin": {
